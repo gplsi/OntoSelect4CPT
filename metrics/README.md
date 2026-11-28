@@ -8,7 +8,7 @@ This directory describes each Turtle ontology or fragment through its size, sche
 | --- | --- | --- |
 | 1 | [compute_embeddings.py](compute_embeddings.py) | Extract filtered annotation literals and compute one embedding per ontology file. Write filename-keyed embeddings and annotation JSON files. |
 | 2 | [compute_semantic_similarity.py](compute_semantic_similarity.py) | Embed a task description, compare it with the ontology embeddings using cosine similarity, and write similarity scores, quartiles, and summary statistics. |
-| 3 | [compute_ontology_and_text_metrics.py](compute_ontology_and_text_metrics.py) | Analyze each TTL file independently, count Llama tokens, import similarity scores from step 2, and export detailed metrics and summaries to Excel. |
+| 3 | [compute_ontology_and_text_metrics.py](compute_ontology_and_text_metrics.py) | Analyze each TTL file independently, count Llama tokens, import similarity scores from step 2, and export detailed metrics and summaries to Excel. |``
 
 All three scripts use configuration constants near the top of their files. Some script docstrings retain earlier filenames; the commands below use the current repository names.
 
@@ -38,9 +38,9 @@ The definitions below document the current implementation, including historical 
 
 - $G$ is the RDFLib graph of distinct RDF triples. Identical triples are deduplicated when parsed. Text metrics operate on the original serialization and retain repeated text.
 - $T$ is the decoded file text. Unless specified otherwise, the analyzer reads it as UTF-8 with undecodable bytes ignored.
-- $\mathcal C$ is the set of identified URI classes, with $C=|\mathcal C|$. Classes include URI subjects explicitly typed as `owl:Class`, `rdfs:Class`, or `rdf:Class`, plus eligible URI objects of `rdf:type` after the filters in `identify_classes`. Merely occurring in `rdfs:subClassOf`, `rdfs:domain`, or `rdfs:range` does not add a class.
-- $\mathcal O$, $\mathcal D$, and $\mathcal A$ are URI properties explicitly declared as object, datatype, and annotation properties. $\mathcal F$ and $\mathcal F^{-1}$ are URI subjects explicitly typed as functional and inverse-functional properties.
-- $E=\{(c,p):(c,\texttt{rdfs:subClassOf},p)\in G,\ c\in\mathcal C,\ p\text{ is a URI}\}$, with $H=|E|$. The internal taxonomy uses $E_C=\{(c,p)\in E:p\in\mathcal C\}$.
+- $\mathcal C$ is the set of identified IRI classes, with $C=|\mathcal C|$. Classes include IRI subjects explicitly typed as `owl:Class`, `rdfs:Class`, or `rdf:Class`, plus eligible IRI objects of `rdf:type` after the filters in `identify_classes`. Merely occurring in `rdfs:subClassOf`, `rdfs:domain`, or `rdfs:range` does not add a class.
+- $\mathcal O$, $\mathcal D$, and $\mathcal A$ are IRI properties explicitly declared as object, datatype, and annotation properties. $\mathcal F$ and $\mathcal F^{-1}$ are IRI subjects explicitly typed as functional and inverse-functional properties.
+- $E=\{(c,p):(c,\texttt{rdfs:subClassOf},p)\in G,\ c\in\mathcal C,\ p\text{ is a IRI}\}$, with $H=|E|$. The internal taxonomy uses $E_C=\{(c,p)\in E:p\in\mathcal C\}$.
 - Within $E_C$, $\mathrm{par}(c)$, $\mathrm{child}(c)$, and $\mathrm{sib}(c)$ are direct parents, children, and distinct siblings. Siblings share at least one parent; a class is not its own sibling. Roots $\mathcal R$ have no internal parents; leaves $\mathcal L$ have no internal children. An isolated class is both.
 - Counts use explicit triples. No OWL reasoner is run, imports are not resolved, and property associations are not inherited.
 - Unless specified otherwise, a ratio with a zero denominator returns `0.0`.
@@ -94,7 +94,7 @@ Count identifiers produced by the fast tokenizer for `meta-llama/Llama-3.2-3B` o
 
 $$C=|\mathcal C|.$$
 
-Number of distinct URI classes identified under the rules above. The result depends on declarations and eligible `rdf:type` uses present in this particular file.
+Number of distinct IRI classes identified under the rules above. The result depends on declarations and eligible `rdf:type` uses present in this particular file.
 
 ### Axioms — `NumAxioms`
 
@@ -118,7 +118,7 @@ Count triples whose predicate is absent from the fixed `ANNOTATION_PROPS` filter
 
 $$N_{\mathrm{obj}}=|\mathcal O|.$$
 
-Distinct URI subjects explicitly typed as `owl:ObjectProperty`, irrespective of usage frequency.
+Distinct IRI subjects explicitly typed as `owl:ObjectProperty`, irrespective of usage frequency.
 
 ### Datatype properties — `NumDatatypeProperties`
 
@@ -126,7 +126,7 @@ Distinct URI subjects explicitly typed as `owl:ObjectProperty`, irrespective of 
 
 $$N_{\mathrm{data}}=|\mathcal D|.$$
 
-Distinct URI subjects explicitly typed as `owl:DatatypeProperty`.
+Distinct IRI subjects explicitly typed as `owl:DatatypeProperty`.
 
 ### Annotation properties — `NumAnnotationProperties`
 
@@ -134,7 +134,7 @@ Distinct URI subjects explicitly typed as `owl:DatatypeProperty`.
 
 $$N_{\mathrm{ann}}=|\mathcal A|.$$
 
-Distinct URI subjects explicitly typed as `owl:AnnotationProperty`. Using `rdfs:label` without declaring it does not increase this count.
+Distinct IRI subjects explicitly typed as `owl:AnnotationProperty`. Using `rdfs:label` without declaring it does not increase this count.
 
 ### Total distinct properties — `NumPropertiesCount`
 
@@ -142,7 +142,7 @@ Distinct URI subjects explicitly typed as `owl:AnnotationProperty`. Using `rdfs:
 
 $$N_{\mathrm{prop}}=|\mathcal O\cup\mathcal D\cup\mathcal A|.$$
 
-A URI declared under several property types counts once. Consequently, this total can differ from the sum of the three preceding counts.
+A IRI declared under several property types counts once. Consequently, this total can differ from the sum of the three preceding counts.
 
 ## 3. Taxonomy shape, inheritance, and paths
 
@@ -162,7 +162,7 @@ Average direct child count. Both ends of each counted edge must belong to $\math
 
 $$IR=\frac{H}{C}.$$
 
-Explicit subclass relations per identified class. Unlike `SC`, the parent may be an external URI not included in $\mathcal C$. The two values coincide when every counted parent is internal.
+Explicit subclass relations per identified class. Unlike `SC`, the parent may be an external IRI not included in $\mathcal C$. The two values coincide when every counted parent is internal.
 
 ### Taxonomic relations — `HTaxonomicRelations`
 
@@ -170,7 +170,7 @@ Explicit subclass relations per identified class. Unlike `SC`, the parent may be
 
 $$H=|E|.$$
 
-Count explicit `rdfs:subClassOf` triples with an identified child and a URI parent. No additional transitive relations or anonymous superclasses are counted.
+Count explicit `rdfs:subClassOf` triples with an identified child and a IRI parent. No additional transitive relations or anonymous superclasses are counted.
 
 ### Roots — `RootNodes`
 
@@ -178,7 +178,7 @@ Count explicit `rdfs:subClassOf` triples with an identified child and a URI pare
 
 $$N_{\mathrm{root}}=|\mathcal R|=|\{c\in\mathcal C:|\mathrm{par}(c)|=0\}|.$$
 
-Classes without an internal direct parent. A class with only an external URI parent is therefore an internal root.
+Classes without an internal direct parent. A class with only an external IRI parent is therefore an internal root.
 
 ### Leaves — `LeafNodes`
 
@@ -368,7 +368,7 @@ $$PD=\frac{\sum_{c\in\mathcal C}\bigl(d(c)+a(c)\bigr)}{C}.$$
 
 For each class, count distinct linked datatype properties $d(c)$ and annotation properties $a(c)$. A link is established by `rdfs:domain` or direct use as a predicate on that class. Repeated values do not add properties; a link found through both routes counts once within its type.
 
-Annotation candidates are $\mathcal A\cup\texttt{NAME_PROPS_STRICT}\cup\texttt{DESC_PROPS}$, so known annotation predicates need not be declared. Shared properties contribute for every linked class; unlinked ones contribute nothing. A URI belonging to both datatype and annotation sets contributes in both terms. Object properties are not included.
+Annotation candidates are $\mathcal A\cup\texttt{NAME_PROPS_STRICT}\cup\texttt{DESC_PROPS}$, so known annotation predicates need not be declared. Shared properties contribute for every linked class; unlinked ones contribute nothing. A IRI belonging to both datatype and annotation sets contributes in both terms. Object properties are not included.
 
 ### Attribute richness — `AR_AttributeRichness`
 
@@ -408,7 +408,7 @@ Logical triples per class, using the same fixed annotation filter and limitation
 
 **Internal:** `ttl_info['IRR_inverse_relations_ratio']`.
 
-Let $\mathcal I_{\mathrm{inv}}$ contain URI subjects or objects of `owl:inverseOf`. The implemented ratio is:
+Let $\mathcal I_{\mathrm{inv}}$ contain IRI subjects or objects of `owl:inverseOf`. The implemented ratio is:
 
 $$IRR=\frac{|(\mathcal O\cap\mathcal I_{\mathrm{inv}})\cup(\mathcal O\cap\mathcal F^{-1})|+|\mathcal D\cap\mathcal F^{-1}|}{|\mathcal O|+|\mathcal D\cap\mathcal F|}.$$
 
@@ -420,7 +420,7 @@ The numerator combines object properties with an explicit inverse or inverse-fun
 
 $$N_{\mathrm{df}}=|\mathcal D\cap\mathcal F|.$$
 
-URI properties explicitly declared as both datatype and functional properties.
+IRI properties explicitly declared as both datatype and functional properties.
 
 ### Inverse-functional datatype properties — `NumInverseFunctionalDatatype`
 
@@ -436,7 +436,7 @@ Count RDF declarations of both types without checking whether they are admissibl
 
 $$N_{\mathrm{inv}}=|\mathcal I_{\mathrm{inv}}|.$$
 
-Distinct URI endpoints of `owl:inverseOf`. An object-property declaration is not required; one statement between two distinct URIs can contribute two units.
+Distinct IRI endpoints of `owl:inverseOf`. An object-property declaration is not required; one statement between two distinct IRIs can contribute two units.
 
 ## 6. Individuals and class population
 
@@ -446,7 +446,7 @@ Distinct URI endpoints of `owl:inverseOf`. An object-property declaration is not
 
 $$N_{\mathrm{ind}}=|\mathcal I_{\mathrm{named}}\cup\mathcal I_{\mathrm{rule}}|.$$
 
-$\mathcal I_{\mathrm{named}}$ contains URI subjects explicitly typed as `owl:NamedIndividual`. The additional rule includes URI subjects whose `rdf:type` object is a URI outside the `non_individual_types` set.
+$\mathcal I_{\mathrm{named}}$ contains IRI subjects explicitly typed as `owl:NamedIndividual`. The additional rule includes IRI subjects whose `rdf:type` object is a IRI outside the `non_individual_types` set.
 
 **Implementation detail:** that exclusion set contains the identified classes themselves. Therefore, an ordinary `x rdf:type Class` statement with `Class` in $\mathcal C$ does not by itself make `x` a counted individual. Instances not also declared as named individuals can be omitted. This metric should not be read as a complete instance count.
 
@@ -494,7 +494,7 @@ Occurrences of fixed vocabulary terms per non-empty line. Double-quoted literals
 
 $$VV=\frac{|\mathcal V_{\mathrm{used}}|}{|\mathcal V|}.$$
 
-Fraction of fixed vocabulary terms appearing as prefixed-name matches anywhere in the file. Literals and comments are not masked here. This does not measure diversity across all words or graph URIs.
+Fraction of fixed vocabulary terms appearing as prefixed-name matches anywhere in the file. Literals and comments are not masked here. This does not measure diversity across all words or graph IRIs.
 
 ### Unique textual block ratio — `LogicalBlockUniquenessRatio`
 
@@ -504,7 +504,7 @@ Discard empty lines and lines starting with `#` or `@`, join the rest, mask lite
 
 $$U_{\mathrm{block}}=\frac{|\mathrm{set}(\mathcal B)|}{|\mathcal B|}.$$
 
-This is a textual heuristic, not a logical-equivalence check. Each literal occurrence receives a different placeholder, so otherwise identical blocks containing literals can be treated as distinct. Not all comment or prefix syntaxes are removed.
+This is a textual heIRIstic, not a logical-equivalence check. Each literal occurrence receives a different placeholder, so otherwise identical blocks containing literals can be treated as distinct. Not all comment or prefix syntaxes are removed.
 
 ### Unique line ratio — `LineUniquenessRatio`
 
@@ -552,7 +552,7 @@ The richness components come from `semantic_richness_for_all_classes`. They coun
 
 $$\overline R=\frac{1}{C}\sum_{c\in\mathcal C}\left(|\mathrm{par}_E(c)|+|\mathrm{child}_E(c)|+|\mathrm{sib}_E(c)|\right).$$
 
-Neighbors are built using $E$, so external URI parents may contribute. Parent, child, and sibling sets are added separately; the same neighbor can contribute under several roles. Siblings are deduplicated within their set.
+Neighbors are built using $E$, so external IRI parents may contribute. Parent, child, and sibling sets are added separately; the same neighbor can contribute under several roles. Siblings are deduplicated within their set.
 
 ### Mean associated properties — `AvgAi_Annotations`
 
