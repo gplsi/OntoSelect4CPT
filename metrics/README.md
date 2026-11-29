@@ -1,36 +1,37 @@
 # Ontology, text, and semantic metrics
 
-This directory describes each Turtle ontology or fragment through its size, schema, taxonomy, population, annotations, and similarity to a task description. The resulting workbooks feed the [scoring workflow](../scoring/), which identifies redundant metrics, learns their association with downstream F1, and scores corpus files.
+This workflow describes each Turtle ontology or fragment through its size, schema, taxonomy, population, annotations, and similarity to a task description. The resulting Excel workbook feeds the [scoring workflow](../scoring/), which identifies redundant metrics, estimates their association with downstream F1, and scores corpus files.
 
-## Scripts and execution order
+## Directory structure
 
-| Order | Script | Role and outputs |
+| Directory | Contents |
+| --- | --- |
+| [`semantic_similarity/`](semantic_similarity/) | Extracts ontology annotations, computes embeddings, and compares them with a task description. |
+| [`ontology_metrics/`](ontology_metrics/) | Computes ontology and text metrics, imports the semantic similarity scores, and writes the Excel workbook. |
+
+## Required execution order
+
+**Run `compute_embeddings.py` first, then `compute_semantic_similarity.py`, and finally `compute_ontology_metrics.py`.** Step 2 reads the embeddings JSON from step 1. Step 3 reads the similarity JSON from step 2 to populate the `SemanticSimilarity` column.
+
+| Step | Script | Configuration and outputs |
 | --- | --- | --- |
-| 1 | [compute_embeddings.py](compute_embeddings.py) | Extract filtered annotation literals and compute one embedding per ontology file. Write filename-keyed embeddings and annotation JSON files. |
-| 2 | [compute_semantic_similarity.py](compute_semantic_similarity.py) | Embed a task description, compare it with the ontology embeddings using cosine similarity, and write similarity scores, quartiles, and summary statistics. |
-| 3 | [compute_ontology_and_text_metrics.py](compute_ontology_and_text_metrics.py) | Analyze each TTL file independently, count Llama tokens, import similarity scores from step 2, and export detailed metrics and summaries to Excel. |``
+| 1 | [`compute_embeddings.py`](semantic_similarity/compute_embeddings.py) | Set `INPUT_FOLDER` to the directory containing the Turtle files. Set `OUTPUT_FILE_EMB` for the embeddings JSON and `OUTPUT_FILE_LITS` for the extracted annotation literals JSON. The optional flags `--output_emb` and `--output_lits` override the output paths. |
+| 2 | [`compute_semantic_similarity.py`](semantic_similarity/compute_semantic_similarity.py) | Set `TASK_FILE` to the task description and `ONTOLOGY_EMBEDDINGS_FILE` to the embeddings JSON from step 1. Set `OUTPUT_FILE` for the JSON containing cosine similarity scores, quartiles, and summary statistics. |
+| 3 | [`compute_ontology_metrics.py`](ontology_metrics/compute_ontology_metrics.py) | Set `BASEPATH` to the Turtle corpus directory and `SIMILARITY_JSON` to the similarity JSON from step 2. Set `OUTPUT_FILE` for the `.xlsx` workbook. Optionally set `EXCLUDE_PATHS`. The workbook includes ontology and text metrics, Llama token counts, and the imported similarity scores. |
 
-All three scripts use configuration constants near the top of their files. Some script docstrings retain earlier filenames; the commands below use the current repository names.
+Use Python 3.10 or later. Set the configuration constants near the top of each script and create the output directories before running these commands from the repository root. Relative paths in the configuration are resolved from the working directory.
 
 ```bash
 python3 -m pip install pandas rdflib openpyxl transformers torch numpy tqdm einops
 
-python3 compute_embeddings.py
-python3 compute_semantic_similarity.py
-python3 compute_ontology_and_text_metrics.py
+python3 metrics/semantic_similarity/compute_embeddings.py &&
+python3 metrics/semantic_similarity/compute_semantic_similarity.py &&
+python3 metrics/ontology_metrics/compute_ontology_metrics.py
 ```
 
-Use Python 3.10+ for the full repository workflow. Configure the following before running:
+Both semantic similarity scripts default to `nomic-ai/nomic-embed-text-v1.5` and use CUDA when available, with CPU as a fallback. Keep the embedding model consistent across both scripts. Model loading uses `trust_remote_code=True`. The final step uses the Llama tokenizer and can run on CPU. Set `HF_TOKEN` if Hugging Face requires authentication for the tokenizer.
 
-| Script | Required configuration |
-| --- | --- |
-| `compute_embeddings.py` | `INPUT_FOLDER`, `OUTPUT_FILE_EMB`, and `OUTPUT_FILE_LITS`. Optional output overrides: `--output_emb` and `--output_lits`. |
-| `compute_semantic_similarity.py` | `TASK_FILE`, `ONTOLOGY_EMBEDDINGS_FILE` pointing to step 1's embeddings JSON, and `OUTPUT_FILE`. |
-| `compute_ontology_and_text_metrics.py` | `BASEPATH`, `OUTPUT_FILE` for the `.xlsx` workbook, and `SIMILARITY_JSON` pointing to step 2's output. Optionally set `EXCLUDE_PATHS`. |
-
-Create output parent directories in advance. Embedding and similarity computation use CUDA when available, otherwise CPU, and default to `nomic-ai/nomic-embed-text-v1.5`; keep the model consistent across both stages. Model loading uses `trust_remote_code=True`. The ontology/text analyzer loads only the Llama tokenizer, not Llama model weights, and does not require a GPU. Set `HF_TOKEN` if tokenizer access requires authentication.
-
-The embedding script scans only the immediate input directory; the ontology/text analyzer scans recursively. For a corpus with subdirectories, generate and combine embeddings for all relevant files, keeping filenames unique. Similarity lookup uses the filename, not its relative path.
+The embedding script scans the immediate input directory, while the metrics script scans the corpus recursively. For a corpus with subdirectories, generate embeddings for each relevant input directory and combine the resulting embeddings JSON files before step 2. Use unique filenames across the corpus because the metrics script matches scores by filename. A missing score leaves the corresponding Excel cell empty.
 
 ## Calculation conventions
 
@@ -599,13 +600,13 @@ A higher score means relatively higher subclass connectivity, non-taxonomic conn
 
 **Internal:** `similarity`, supplied to `build_row` after filename lookup in `load_similarity_map`.
 
-The ontology/text analyzer imports this value; the preceding two scripts define how it is produced in this repository.
+[`compute_ontology_metrics.py`](ontology_metrics/compute_ontology_metrics.py) imports this value from the similarity JSON generated in step 2.
 
-**Ontology representation.** `compute_embeddings.py` collects distinct literal values from its configured annotation predicates, removes empty strings, URLs, and dates, and splits literals at periods. It groups text using a default chunk size of 8,192 model tokens and overlap of 2,048. Each encoded chunk uses attention-masked mean pooling of its final hidden states. The file embedding is the weighted mean of chunk vectors, with weights proportional to encoded chunk lengths. Files without usable chunks receive `null`.
+**Ontology representation.** [`compute_embeddings.py`](semantic_similarity/compute_embeddings.py) collects distinct literal values from its configured annotation predicates, removes empty strings, URLs, and dates, and splits literals at periods. It groups text using a default chunk size of 8,192 model tokens and overlap of 2,048. Each encoded chunk uses attention-masked mean pooling of its final hidden states. The file embedding is the weighted mean of chunk vectors, with weights proportional to encoded chunk lengths. Files without usable chunks receive `null`.
 
 The literal list written to JSON is sorted, but embedding input is iterated from a set; its order is not explicitly fixed. Overlapping tokens can contribute through more than one chunk. Actual model input is truncated to `MODEL_MAX_TOKENS`; the chunking routine should not be interpreted as a guarantee that no truncation occurs.
 
-**Task representation.** `compute_semantic_similarity.py` reads `TASK_FILE`, splits it into whitespace-delimited **word** chunks, and encodes them with the same default model, `nomic-ai/nomic-embed-text-v1.5`. Default word chunk size and overlap are 8,192 and 2,048. Tokenization truncates inputs at 8,192 model tokens, so a word chunk may be truncated. Token hidden states are averaged per chunk, then chunk vectors are averaged with equal weights. This pooling differs from the length-weighted ontology aggregation.
+**Task representation.** [`compute_semantic_similarity.py`](semantic_similarity/compute_semantic_similarity.py) reads `TASK_FILE`, splits it into whitespace-delimited **word** chunks, and encodes them with the same default model, `nomic-ai/nomic-embed-text-v1.5`. Default word chunk size and overlap are 8,192 and 2,048. Tokenization truncates inputs at 8,192 model tokens, so a word chunk may be truncated. Token hidden states are averaged per chunk, then chunk vectors are averaged with equal weights. This pooling differs from the length-weighted ontology aggregation.
 
 **Comparison.** For nonzero task and ontology vectors $e_t$ and $e_f$:
 
@@ -639,7 +640,7 @@ A missing filename match leaves the Excel cell empty. Files in different directo
 
 “Total ontologies” counts file rows, not necessarily distinct source ontologies. Fragment totals do not deduplicate shared entities across files.
 
-Summary means are **not token-weighted or class-weighted**. For example, average `SC` is $\sum_f SC_f/n$, rather than $\sum_f|E_{C,f}|/\sum_f C_f$. This differs from the token-weighted means computed in `scoring/compute_metric_f1_associations.py`.
+Summary means are **not token-weighted or class-weighted**. For example, average `SC` is $\sum_f SC_f/n$, rather than $\sum_f|E_{C,f}|/\sum_f C_f$. This differs from the token-weighted means computed in [`compute_metric_f1_associations.py`](../scoring/compute_metric_f1_associations.py).
 
 Counts and volumes are generally summed. Domain summaries use the maximum `MaxDepth` and `MaxBreadth` and the minimum `MinBreadth`; `CycleDetected` has no dedicated aggregate. Token counts are summed, while `AvgSC`, `AvgNTR`, `AvgPD`, and `AvgQS` are arithmetic means.
 
