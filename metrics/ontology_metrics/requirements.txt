@@ -1,0 +1,6 @@
+# Python 3.10.19
+
+rdflib==7.5.0
+pandas==2.3.3
+openpyxl==3.1.5
+transformers==5.1.0
