@@ -12,9 +12,15 @@ These scripts assess differences between model results in **taxonomy discovery**
 
 ## Requirements and execution
 
-```bash
-python3 -m pip install numpy openpyxl statsmodels
+Use Python 3.9 and install the pinned dependencies for all three scripts.
 
+```bash
+python3 -m pip install numpy==1.24.4 openpyxl==3.0.7 statsmodels==0.12.2
+```
+
+Run the following commands from the `analysis/` directory.
+
+```bash
 # Taxonomy discovery: JSON lists containing parent/child records.
 python3 p_value_for_taxonomy_discovery.py \
   --gold GOLD_JSON --model-a MODEL_A_JSON --model-b MODEL_B_JSON \
