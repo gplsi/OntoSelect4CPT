@@ -7,7 +7,7 @@ These scripts turn ontology metrics into a score for selecting continual pretrai
 Python 3.10+ and:
 
 ```bash
-python3 -m pip install numpy pandas openpyxl scipy
+python3 -m pip install numpy==1.24.4 pandas==1.5.3 openpyxl==3.0.7 scipy==1.10.1
 ```
 
 Inputs are Excel workbooks with one row per ontology or fragment in `DetalleOntologías`, numeric metric columns, and token counts in `NumTokensLlama32_3B`. The random datasets also need their downstream F1 results at epochs 1 and 2.
