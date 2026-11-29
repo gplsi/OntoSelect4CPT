@@ -7,7 +7,7 @@ These scripts prepare a Turtle ontology corpus for continual pretraining (CPT). 
 Python 3.10+ and:
 
 ```bash
-python3 -m pip install rdflib tqdm
+python3 -m pip install rdflib==7.1.4 tqdm==4.67.1
 ```
 
 ## Workflow
