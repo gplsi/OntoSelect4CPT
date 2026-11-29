@@ -21,9 +21,16 @@ This workflow describes each Turtle ontology or fragment through its size, schem
 
 Use Python 3.10 or later. Set the configuration constants near the top of each script and create the output directories before running these commands from the repository root. Relative paths in the configuration are resolved from the working directory.
 
-```bash
-python3 -m pip install pandas rdflib openpyxl transformers torch numpy tqdm einops
+Each script directory contains a `requirements.txt` file. Install dependencies from the file for the stage you are running.
 
+```bash
+python3 -m pip install -r metrics/semantic_similarity/requirements.txt
+python3 -m pip install -r metrics/ontology_metrics/requirements.txt
+```
+
+Run the scripts in the following order.
+
+```bash
 python3 metrics/semantic_similarity/compute_embeddings.py &&
 python3 metrics/semantic_similarity/compute_semantic_similarity.py &&
 python3 metrics/ontology_metrics/compute_ontology_metrics.py
